@@ -1,0 +1,8 @@
+[
+  {
+    "origin": ["https://dhr-voices.web.app", "https://dhr-voices.firebaseapp.com", "http://localhost:5173"],
+    "method": ["GET", "HEAD"],
+    "responseHeader": ["Content-Type", "Content-Length", "Range"],
+    "maxAgeSeconds": 3600
+  }
+]

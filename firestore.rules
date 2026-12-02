@@ -1,0 +1,169 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ⚠ Put your admin Gmail here (same as ADMIN_EMAILS in src/config.js).
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email in ['sahabhishek2019407@gmail.com'];
+    }
+    function signedIn() { return request.auth != null; }
+    function onlyChanged(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
+
+    match /stories/{id} {
+      // Everyone can read approved stories (no login needed to listen). Admin sees everything.
+      allow read: if resource.data.status == 'approved' || isAdmin()
+                  || (signedIn() && resource.data.uid == request.auth.uid);
+
+      // Any signed-in user can submit, but it always starts as "pending".
+      allow create: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.likes == 0
+        && request.resource.data.text is string && request.resource.data.text.size() <= 6000
+        && request.resource.data.name is string && request.resource.data.name.size() <= 60;
+
+      // Likes: +1 only when your like doc is created, -1 only when it is deleted.
+      allow update: if isAdmin() || (signedIn() && onlyChanged(['likes']) && (
+        (request.resource.data.likes == resource.data.likes + 1
+          && !exists(/databases/$(database)/documents/stories/$(id)/likes/$(request.auth.uid))
+          && existsAfter(/databases/$(database)/documents/stories/$(id)/likes/$(request.auth.uid)))
+        || (request.resource.data.likes == resource.data.likes - 1
+          && exists(/databases/$(database)/documents/stories/$(id)/likes/$(request.auth.uid))
+          && !existsAfter(/databases/$(database)/documents/stories/$(id)/likes/$(request.auth.uid)))
+      ));
+      allow delete: if isAdmin();
+
+      match /likes/{uid} {
+        allow read: if true;
+        allow create, delete: if signedIn() && request.auth.uid == uid;
+      }
+    }
+
+    // Voice recordings (base64). Readable if the story is approved.
+    match /audio/{id} {
+      allow read: if isAdmin()
+        || get(/databases/$(database)/documents/stories/$(id)).data.status == 'approved';
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.data is string && request.resource.data.data.size() < 1000000;
+      allow delete: if isAdmin();
+    }
+
+    // Photos attached to stories (resized JPEG, base64). Same rules as audio.
+    match /media/{id} {
+      allow read: if isAdmin()
+        || get(/databases/$(database)/documents/stories/$(id)).data.status == 'approved';
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.data is string && request.resource.data.data.size() < 1000000;
+      allow delete: if isAdmin();
+    }
+
+    // Heritage story translations: public read, admin write.
+    match /heritage/{placeId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // New places proposed by visitors with their story. Public only after the admin approves.
+    match /places/{id} {
+      allow read: if resource.data.status == 'approved' || isAdmin()
+                  || (signedIn() && resource.data.uid == request.auth.uid);
+      allow create: if signedIn() && id.matches('^c-[a-z0-9-]{3,60}$')
+        && request.resource.data.keys().hasOnly(['name', 'description', 'lang', 'translations', 'lat', 'lng', 'status', 'uid', 'createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.name is string && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 80
+        && request.resource.data.description is string && request.resource.data.description.size() <= 1500
+        && request.resource.data.lang in ['en', 'hi', 'ne', 'bn']
+        && langMap(request.resource.data.translations)
+        && (request.resource.data.lat == null || request.resource.data.lat is number)
+        && (request.resource.data.lng == null || request.resource.data.lng is number);
+      allow update, delete: if isAdmin();
+    }
+
+    // Likes for heritage stories and shared AI stories: one per Google account, count moves by exactly 1.
+    match /likes/{target} {
+      function likeDoc() { return /databases/$(database)/documents/likes/$(target)/users/$(request.auth.uid); }
+      allow read: if true;
+      allow create: if signedIn() && target.matches('^(heritage|ai)_[a-z0-9_-]{1,160}$')
+        && request.resource.data.keys().hasOnly(['count']) && request.resource.data.count == 1
+        && !exists(likeDoc()) && existsAfter(likeDoc());
+      allow update: if signedIn() && request.resource.data.keys().hasOnly(['count']) && (
+        (request.resource.data.count == resource.data.count + 1 && !exists(likeDoc()) && existsAfter(likeDoc()))
+        || (request.resource.data.count == resource.data.count - 1 && exists(likeDoc()) && !existsAfter(likeDoc())));
+      allow delete: if isAdmin();
+
+      match /users/{uid} {
+        allow read: if true;
+        allow create: if signedIn() && request.auth.uid == uid && request.resource.data.keys().hasOnly(['at']);
+        allow delete: if signedIn() && request.auth.uid == uid;
+      }
+    }
+
+    // ── GLOBAL AI CACHE (src/cloudcache.js) ──────────────────────
+    // Visitors don't log in, so anyone using the app may add to the cache, but only in the
+    // expected shape and size. Only the admin can delete. Turn on App Check enforcement for
+    // Firestore (Security → App Check → APIs) once App Check works, so only your app can write.
+    function langText(m, l) { return !(l in m) || (m[l] is string && m[l].size() > 0 && m[l].size() <= 20000); }
+    function langMap(m) {
+      return m is map && m.keys().hasOnly(['en', 'hi', 'ne', 'bn'])
+        && langText(m, 'en') && langText(m, 'hi') && langText(m, 'ne') && langText(m, 'bn');
+    }
+
+    // AI stories: one per place + narrator + style + length + audience, with its translations.
+    match /aiStories/{key} {
+      allow read: if true;
+      allow create, update: if key.matches('^[a-z0-9-]+_[a-z]+_[a-z]+_[a-z]+_[a-z]+$')
+        && request.resource.data.keys().hasOnly(['placeId', 'opts', 'baseLang', 'textByLang', 'updatedAt'])
+        && request.resource.data.placeId is string && key.matches('^' + request.resource.data.placeId + '_.*')
+        && request.resource.data.opts is map
+        && request.resource.data.baseLang in ['en', 'hi', 'ne', 'bn']
+        && langMap(request.resource.data.textByLang)
+        && request.resource.data.baseLang in request.resource.data.textByLang;
+      allow delete: if isAdmin();
+    }
+
+    // Natural-voice audio: an index doc + pieces of ≤ 900 kB. Written once, never changed.
+    match /tts/{key} {
+      allow read: if true;
+      allow create: if key.matches('^[0-9a-f]{40}$')
+        && request.resource.data.keys().hasOnly(['mime', 'size', 'chunks', 'createdAt'])
+        && request.resource.data.mime is string && request.resource.data.mime.size() < 60
+        && request.resource.data.chunks is int && request.resource.data.chunks >= 1 && request.resource.data.chunks <= 40
+        && request.resource.data.size is int
+        && exists(/databases/$(database)/documents/tts/$(key)/chunks/$(string(request.resource.data.chunks - 1)));
+      allow delete: if isAdmin();
+
+      match /chunks/{i} {
+        allow read: if true;
+        // Pieces may be (re)written only until the index doc exists, so a finished audio can't be changed.
+        allow create, update: if i.matches('^[0-9]{1,2}$')
+          && !exists(/databases/$(database)/documents/tts/$(key))
+          && request.resource.data.keys().hasOnly(['d'])
+          && request.resource.data.d is bytes && request.resource.data.d.size() <= 900000;
+        allow delete: if isAdmin();
+      }
+    }
+
+    // Answers to the suggested guide questions: one per place + mode + narrator + language + question + story.
+    match /guideAnswers/{key} {
+      allow read: if true;
+      allow create: if key.matches('^[a-z0-9-]+_(guide|character)_[a-z]+_(en|hi|ne|bn)_q[0-9]_[a-z0-9]{1,12}$')
+        && request.resource.data.keys().hasOnly(['answer', 'createdAt'])
+        && request.resource.data.answer is string
+        && request.resource.data.answer.size() > 0 && request.resource.data.answer.size() <= 3000;
+      allow delete: if isAdmin();
+    }
+
+    // Heritage translations made on the fly by visitors. Languages can be added, never changed.
+    match /heritageAuto/{placeId} {
+      allow read: if true;
+      allow create: if placeId.matches('^[a-z0-9-]+$') && langMap(request.resource.data);
+      allow update: if langMap(request.resource.data)
+        && request.resource.data.diff(resource.data).changedKeys().size() == 0
+        && request.resource.data.diff(resource.data).removedKeys().size() == 0;
+      allow delete: if isAdmin();
+    }
+  }
+}
