@@ -1,0 +1,617 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/*
+  Look: the yellow Indian Railways station signboard and the toy train's climb from the plains to Ghum.
+  Colour: DHR loco blue ground, signboard yellow accent, tea-garden green hills. Archivo heavy for signs,
+  Noto for the Indian scripts. Dark mode follows the device.
+*/
+@custom-variant dark (@media (prefers-color-scheme: dark));
+
+@theme inline {
+  --font-sans: var(--font-noto), var(--font-devanagari), var(--font-bengali), system-ui, sans-serif;
+  --font-heading: var(--font-archivo), var(--font-noto), system-ui, sans-serif;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--foreground);
+  --color-popover: var(--card);
+  --color-popover-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: #fff;
+  --color-secondary: var(--tint);
+  --color-secondary-foreground: var(--foreground);
+  --color-muted: var(--tint);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--tint);
+  --color-accent-foreground: var(--foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--line);
+  --color-input: var(--line);
+  --color-ring: var(--focus);
+
+  /* brand */
+  --color-tint: var(--tint);
+  --color-line: var(--line);
+  --color-edge: var(--edge);
+  --color-edge-hover: var(--edge-hover);
+  --color-blue-ink: var(--blue-ink);
+  --color-sign: #f5c400;
+  --color-sign-hover: #ffd83d;
+  --color-tea: var(--tea);
+  --color-tea-foreground: var(--tea-foreground);
+  --color-like: var(--like);
+  --color-rec: var(--rec);
+  --color-info: var(--info);
+  --color-success: var(--success);
+  --color-track: #1b1b1b;
+
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+}
+
+:root {
+  color-scheme: light dark;
+  --background: #f2f5f3;
+  --foreground: #14201a;
+  --card: #ffffff;
+  --tint: #e4ece7;
+  --muted-foreground: #55635b;
+  --line: #d5ded8;
+  --edge: #cdd8d1;
+  --edge-hover: #8fa69a;
+  --primary: #1d4f8f; /* loco blue */
+  --blue-ink: #1d4f8f;
+  --tea: #2e6b45;
+  --tea-foreground: #ffffff;
+  --destructive: #b3261e;
+  --like: #d6336c;
+  --rec: #c62828;
+  --focus: #1d4f8f;
+  --info: #e6eefb;
+  --success: #e3f2e8;
+  --radius: 12px;
+  /* the route drawing: day sky in light mode, the same hills at dusk in dark mode */
+  --sky1: #2b67b1;
+  --sky2: #9cc3e6;
+  --far: #7d9cbc;
+  --mid: #3f7d57;
+  --near: #2a5a3d;
+  --snow: #f4f8fc;
+  --loco: #1d4f8f;
+  --dusk1: #2b67b1;
+  --hill1: #7d9cbc;
+  --hill2: #3f7d57;
+  --hill3: #2a5a3d;
+  --check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9.5 16.6 4.9 12l-1.4 1.4 6 6L21 7.9l-1.4-1.4z'/%3E%3C/svg%3E");
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0f1714;
+    --foreground: #e7eeea;
+    --card: #17221d;
+    --tint: #132019;
+    --muted-foreground: #9fb0a7;
+    --line: #26342d;
+    --edge: #2c3b33;
+    --edge-hover: #4d6559;
+    --primary: #163a66; /* a deeper night blue */
+    --blue-ink: #8db6ec;
+    --tea: #6dbb8a;
+    --tea-foreground: #0f1714;
+    --destructive: #ff8a80;
+    --like: #ff6b9a;
+    --rec: #e5484d;
+    --focus: #f5c400;
+    --info: #1c2a3d;
+    --success: #15291e;
+    --sky1: #0f2747;
+    --sky2: #2f5480;
+    --far: #3a5675;
+    --mid: #24503a;
+    --near: #173526;
+    --snow: #c9d6e4;
+    --loco: #0b1d36;
+    --dusk1: #17345c;
+    --hill1: #2c4a66;
+    --hill2: #24503a;
+    --hill3: #173526;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html {
+    scroll-padding-top: 80px;
+  }
+  body {
+    @apply bg-background font-sans text-foreground;
+    line-height: 1.55;
+    overflow-x: clip;
+    padding-bottom: 96px; /* room for the player bar */
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-heading;
+  }
+  h1 {
+    font-size: clamp(34px, 5vw, 52px);
+    line-height: 1.05;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  h2 {
+    font-size: clamp(22px, 3vw, 30px);
+    line-height: 1.15;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+  }
+  a {
+    color: var(--blue-ink);
+  }
+  :focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 3px;
+  }
+  /* yellow ring on blue surfaces */
+  .on-blue :focus-visible,
+  .on-blue:focus-visible {
+    outline-color: var(--color-sign);
+  }
+  .on-sign :focus-visible,
+  .on-sign:focus-visible {
+    outline-color: #111;
+  }
+}
+
+/* Every band runs full width; its content sits in one shared column so all sections line up. */
+@utility band {
+  padding-block: clamp(32px, 4.5vw, 64px);
+  padding-inline: max(16px, 5vw, calc((100% - 1240px) / 2));
+}
+@utility band-narrow {
+  padding-block: clamp(32px, 4.5vw, 64px);
+  padding-inline: max(16px, 5vw, calc((100% - 760px) / 2));
+}
+
+@layer components {
+  /* ── station signboard ── */
+  .sign {
+    display: grid;
+    gap: 2px;
+    padding: 10px 14px;
+    text-align: center;
+    color: #111;
+    background: var(--color-sign);
+    border: 3px solid #111;
+    border-radius: var(--radius-sm);
+    box-shadow: 0 3px 0 rgb(0 0 0 / 0.25);
+  }
+  .sign b {
+    font-family: var(--font-heading);
+    font-size: 20px;
+    line-height: 1.1;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+  }
+  .sign span {
+    font-size: 18px;
+    font-weight: 700;
+  }
+  .sign small {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+  }
+  .sign.big {
+    padding: 18px 22px;
+  }
+  .sign.big b {
+    font-size: clamp(28px, 4vw, 40px);
+  }
+  .sign.big span {
+    font-size: 26px;
+  }
+  .sign.big small {
+    font-size: 14px;
+  }
+  @media (max-width: 600px) {
+    .sign:not(.big) {
+      padding: 8px 6px;
+    }
+    .sign:not(.big) b {
+      font-size: 16px;
+    }
+    .sign:not(.big) span {
+      font-size: 14px;
+    }
+  }
+
+  /* ── the route drawing ── */
+  .profile {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .profile .stop text {
+    font: 700 13px var(--font-heading);
+    fill: #fff;
+    paint-order: stroke;
+    stroke: rgb(0 0 0 / 0.55);
+    stroke-width: 3px;
+    pointer-events: none;
+  }
+  .profile.compact .stop text {
+    stroke-width: 8px;
+  }
+  .profile.strip .stop text {
+    stroke-width: 6px;
+  }
+  .profile .stop text .alt {
+    font-weight: 600;
+    fill: rgb(255 255 255 / 0.85);
+  }
+  .profile .stop .dot {
+    transition: fill 0.15s;
+  }
+  .profile .stop:hover .dot {
+    fill: #fff;
+  }
+  .profile .stop.seen:hover .dot {
+    fill: #8fd3a7;
+  }
+  .profile .ann {
+    font: 600 13px var(--font-sans);
+    fill: #fff;
+    paint-order: stroke;
+    stroke: rgb(0 0 0 / 0.5);
+    stroke-width: 3px;
+  }
+  .profile .ann.big {
+    font: 800 20px var(--font-heading);
+  }
+  .profile .train {
+    animation: puff 2.4s ease-in-out infinite;
+  }
+
+  /* ── Darjeeling sights: one landscape, the ridgelines shifted per place ── */
+  .site-art {
+    position: relative;
+    display: grid;
+    place-items: center;
+    height: 116px;
+    overflow: hidden;
+    background: var(--dusk1);
+  }
+  .site-art.big {
+    height: clamp(140px, 18vw, 190px);
+    border-radius: var(--radius-lg);
+  }
+  .site-art .hills {
+    position: absolute;
+    inset: auto 0 0 0;
+    display: block;
+    width: 100%;
+    height: 62%;
+  }
+  .site-art .hills path:nth-child(1) {
+    fill: var(--hill1);
+  }
+  .site-art .hills path:nth-child(2) {
+    fill: var(--hill2);
+  }
+  .site-art .hills path:nth-child(3) {
+    fill: var(--hill3);
+  }
+  .site-art .icon {
+    position: relative;
+    z-index: 1;
+    margin-bottom: 14px;
+  }
+  .site-art .icon svg {
+    display: block;
+    width: 44px;
+    height: 44px;
+    fill: none;
+    stroke: #fff;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .site-art.big .icon svg {
+    width: 64px;
+    height: 64px;
+    stroke-width: 1.3;
+  }
+
+  /* ── transcript: the sentence being read is highlighted ── */
+  .transcript {
+    max-height: 46vh;
+    overflow-y: auto;
+    padding: 4px 2px;
+    font-size: 18px;
+    line-height: 1.75;
+    scroll-behavior: smooth;
+  }
+  .transcript p {
+    margin: 0 0 10px;
+    max-width: 70ch;
+  }
+  .transcript .s {
+    padding: 1px 2px;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  .transcript .s:hover {
+    background: var(--tint);
+  }
+  .transcript .s.now {
+    background: var(--color-sign);
+    color: #111;
+  }
+
+  /* ── "please wait" indicator ── */
+  .prep-ok-icon {
+    display: block;
+    width: 18px;
+    height: 18px;
+    background: currentColor;
+    mask: var(--check) center / contain no-repeat;
+  }
+
+  /* ── chat "thinking" dots ── */
+  .dots {
+    display: inline-flex;
+    gap: 4px;
+  }
+  .dots i {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--blue-ink);
+    opacity: 0.3;
+    animation: blink 1.2s infinite ease-in-out;
+  }
+  .dots i:nth-child(2) {
+    animation-delay: 0.2s;
+  }
+  .dots i:nth-child(3) {
+    animation-delay: 0.4s;
+  }
+
+  /* ── loading: a sliding bar in the player, a small ring on the button that started a voice ── */
+  .bar-loading {
+    width: 35% !important;
+    animation: slide 1.2s ease-in-out infinite;
+  }
+  .rec-live {
+    animation: pulse 1.2s infinite;
+  }
+
+  /* ── history at true time scale ── */
+  .tscale {
+    padding-top: 76px;
+    margin-bottom: 24px;
+  }
+  .tband {
+    position: relative;
+    height: 14px;
+    border-radius: 7px;
+    background: var(--tint);
+  }
+  .bg-tint .tband {
+    background: var(--card);
+  }
+  .tband i {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    border-radius: 7px;
+  }
+  .tband .built {
+    z-index: 1;
+    min-width: 10px;
+    background: var(--color-sign);
+  }
+  .tband .service {
+    background: var(--blue-ink);
+    opacity: 0.85;
+  }
+  .tm {
+    position: absolute;
+    bottom: calc(100% + 12px);
+    transform: translateX(-50%);
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  .tm b {
+    font-family: var(--font-heading);
+    color: var(--blue-ink);
+  }
+  .tm::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 100%;
+    width: 2px;
+    height: 10px;
+    background: var(--foreground);
+  }
+  .tm.hi {
+    bottom: calc(100% + 40px);
+  }
+  .tm.hi::before {
+    height: 38px;
+  }
+  .tm.start {
+    transform: translateX(-6px);
+  }
+  .tm.start::before {
+    left: 5px;
+  }
+  .tm.end {
+    transform: translateX(calc(-100% + 6px));
+  }
+  .tm.end::before {
+    left: auto;
+    right: 5px;
+  }
+  .taxis {
+    position: relative;
+    height: 18px;
+    margin-top: 6px;
+    color: var(--muted-foreground);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+  .taxis span {
+    position: absolute;
+    top: 2px;
+    transform: translateX(-50%);
+  }
+  @media (max-width: 600px) {
+    .tm {
+      font-size: 13px;
+    }
+    .tm .nm,
+    .taxis span:nth-child(even) {
+      display: none;
+    }
+  }
+
+  /* ── QR scanner frame ── */
+  .frame i {
+    position: absolute;
+    width: 22%;
+    height: 22%;
+    border: 5px solid var(--color-sign);
+  }
+  .frame i:nth-child(1) {
+    top: 0;
+    left: 0;
+    border-right: 0;
+    border-bottom: 0;
+    border-top-left-radius: 14px;
+  }
+  .frame i:nth-child(2) {
+    top: 0;
+    right: 0;
+    border-left: 0;
+    border-bottom: 0;
+    border-top-right-radius: 14px;
+  }
+  .frame i:nth-child(3) {
+    bottom: 0;
+    left: 0;
+    border-right: 0;
+    border-top: 0;
+    border-bottom-left-radius: 14px;
+  }
+  .frame i:nth-child(4) {
+    bottom: 0;
+    right: 0;
+    border-left: 0;
+    border-top: 0;
+    border-bottom-right-radius: 14px;
+  }
+  .frame.live {
+    animation: breathe 1.6s ease-in-out infinite;
+  }
+
+  .qr-code svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  /* the button that started the voice: a ring while it plays */
+  [data-playing="true"] {
+    box-shadow: 0 0 0 4px var(--color-sign);
+  }
+}
+
+@keyframes puff {
+  50% {
+    transform: translateY(-2px);
+  }
+}
+@keyframes blink {
+  0%,
+  80%,
+  100% {
+    opacity: 0.25;
+    transform: translateY(0);
+  }
+  40% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+@keyframes slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(290%);
+  }
+}
+@keyframes pulse {
+  50% {
+    box-shadow: 0 0 0 8px color-mix(in srgb, var(--rec) 25%, transparent);
+  }
+}
+@keyframes breathe {
+  50% {
+    transform: scale(1.04);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .profile .train,
+  .frame.live,
+  .dots i,
+  .bar-loading {
+    animation: none;
+  }
+  .animate-spin {
+    animation-duration: 2.4s;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #fff;
+    padding: 0;
+  }
+  .qr-grid {
+    grid-template-columns: repeat(3, 1fr) !important;
+    padding: 0 !important;
+  }
+  /* printing a single card: only that one, big and centred */
+  body.print-one .qr-card:not(.printing) {
+    display: none;
+  }
+  body.print-one .qr-grid {
+    display: block !important;
+  }
+  body.print-one .qr-card.printing {
+    width: 14cm;
+    margin: 1.5cm auto 0;
+    padding: 1cm;
+    gap: 0.6cm;
+    font-size: 20px;
+  }
+}
