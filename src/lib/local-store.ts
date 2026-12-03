@@ -54,6 +54,9 @@ export const LOCAL_KEYS = {
   badges: "badges",
   likedBy: (uid: string) => `liked:${uid}`,
   aiStory: (key: string) => `ai:${key}`,
-  heritageTranslation: (placeId: string, lang: string) => `htr:${placeId}:${lang}`,
+  heritageTranslation: (placeId: string, lang: string) =>
+    `htr:${placeId}:${lang}`,
+  archiveTranslation: (quoteId: string, lang: string) =>
+    `atr:${quoteId}:${lang}`,
   guideAnswer: (key: string) => `ga:${key}`,
 } as const;

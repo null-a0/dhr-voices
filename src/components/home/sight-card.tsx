@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Play } from "lucide-react";
 import { SightBanner } from "@/components/railway/sight-banner";
+import { PlacePhoto, hasPhoto } from "@/components/shared/place-photo";
 import { Tick } from "@/components/shared/tick";
 import { cardClasses } from "@/components/ui/card";
 import { placeHref } from "@/lib/routes";
@@ -17,7 +18,7 @@ export function SightCard({ place, story, visited }: { place: Place; story: stri
       href={placeHref(place.id)}
       className={cn(cardClasses, "group relative flex flex-col overflow-hidden text-foreground no-underline transition-colors hover:border-edge-hover")}
     >
-      <SightBanner place={place} />
+      {hasPhoto(place.id) ? <PlacePhoto placeId={place.id} small className="h-[150px]" /> : <SightBanner place={place} />}
       {visited && <Tick className="top-2.5 right-2.5 border-(--dusk1)" />}
       <div className="flex flex-1 flex-col gap-1.5 px-4 pt-3.5 pb-4">
         <b className="font-heading text-lg leading-tight font-extrabold">{place.name}</b>

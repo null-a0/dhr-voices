@@ -4,12 +4,16 @@ import { useEffect } from "react";
 import { usePreferences } from "@/hooks/use-stores";
 import { startAuth } from "@/services/firebase/auth";
 import { connectFirebase } from "@/services/firebase/client";
-import { refreshCommunityPlaces, showSavedCommunityPlaces } from "@/services/places/community-places";
+import {
+  refreshCommunityPlaces,
+  showSavedCommunityPlaces,
+} from "@/services/places/community-places";
 import { TEXT_SIZES } from "@/services/preferences";
 import { toast } from "@/services/toast";
 import { errorMessage } from "@/lib/async";
 
-const isLocalhost = () => ["localhost", "127.0.0.1"].includes(location.hostname);
+const isLocalhost = () =>
+  ["localhost", "127.0.0.1"].includes(location.hostname);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const { textSize } = usePreferences();
@@ -24,7 +28,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         toast(`Could not connect to Firebase: ${errorMessage(error)}`, 6000);
       });
 
-    if ("serviceWorker" in navigator && !isLocalhost()) {
+    // Production only: in development the worker would keep serving old code (e.g. on a phone via the LAN address).
+    if (
+      "serviceWorker" in navigator &&
+      process.env.NODE_ENV === "production" &&
+      !isLocalhost()
+    ) {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
     }
   }, []);

@@ -1,14 +1,22 @@
 // Offline support: pages, the app's code and data are cached, so places, heritage stories and the
 // phone voice keep working without internet after the first visit.
 const CACHE = "dhr-voices-v2";
-const SHELL = ["/", "/manifest.webmanifest", "/icons/icon.svg", "/icons/icon-192.png", "/data/heritage-translations.json"];
+/** How long a page may wait for the network before the saved copy is shown. */
+const SLOW_NETWORK_MS = 3000;
+const SHELL = [
+  "/",
+  "/manifest.webmanifest",
+  "/icons/icon.svg",
+  "/icons/icon-192.png",
+  "/data/heritage-translations.json",
+];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(CACHE)
       .then((cache) => cache.addAll(SHELL))
-      .then(() => self.skipWaiting()),
+      .then(() => self.skipWaiting())
   );
 });
 
@@ -16,8 +24,12 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))))
-      .then(() => self.clients.claim()),
+      .then((keys) =>
+        Promise.all(
+          keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))
+        )
+      )
+      .then(() => self.clients.claim())
   );
 });
 
@@ -33,16 +45,27 @@ self.addEventListener("fetch", (event) => {
 
   if (request.mode === "navigate") {
     // Network first for pages; offline, the saved copy of that page (or the home page).
+    // On weak Wi-Fi that neither answers nor fails, the saved copy is used after a few seconds
+    // (the network copy still arrives and is saved for next time).
     event.respondWith(
-      fetch(request)
-        .then((response) => {
+      (async () => {
+        const saved = await caches.match(pageKey(url));
+        const network = fetch(request).then((response) => {
           if (response.ok) {
             const copy = response.clone();
             caches.open(CACHE).then((cache) => cache.put(pageKey(url), copy));
           }
           return response;
-        })
-        .catch(async () => (await caches.match(pageKey(url))) || caches.match("/")),
+        });
+        if (!saved)
+          return network.catch(
+            async () => (await caches.match("/")) || Response.error()
+          );
+        const slow = new Promise((resolve) =>
+          setTimeout(() => resolve(saved), SLOW_NETWORK_MS)
+        );
+        return Promise.race([network.catch(() => saved), slow]);
+      })()
     );
     return;
   }
@@ -59,8 +82,8 @@ self.addEventListener("fetch", (event) => {
               caches.open(CACHE).then((cache) => cache.put(request, copy));
             }
             return response;
-          }),
-      ),
+          })
+      )
     );
     return;
   }
@@ -76,6 +99,6 @@ self.addEventListener("fetch", (event) => {
         })
         .catch(() => hit);
       return hit || network;
-    }),
+    })
   );
 });
