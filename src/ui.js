@@ -26,8 +26,12 @@ export const I = {
   pin: svg('M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z'),
   download: svg('M12 16l-5-5h3V4h4v7h3zM5 18h14v2H5z'),
   speaker: svg('M4 9v6h4l5 4V5L8 9zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4z'),
-  continue: svg('M4 12h12l-4-4 1.4-1.4L20 13l-6.6 6.4L12 18l4-4H4z')
+  continue: svg('M4 12h12l-4-4 1.4-1.4L20 13l-6.6 6.4L12 18l4-4H4z'),
+  check: svg('M9.5 16.6 4.9 12l-1.4 1.4 6 6L21 7.9l-1.4-1.4z'),
+  cross: svg('M18.3 5.7 12 12l6.3 6.3-1.4 1.4L10.6 13.4 4.3 19.7l-1.4-1.4L9.2 12 2.9 5.7l1.4-1.4 6.3 6.3 6.3-6.3z')
 };
+// initials for a storyteller's avatar, e.g. "Pem Lama" → "PL"
+export const initials = (name) => String(name || '?').trim().split(/\s+/).slice(0, 2).map((w) => [...w][0] || '').join('').toUpperCase() || '?';
 
 export const sign = (p, big = false) => `
   <div class="sign ${big ? 'big' : ''}">

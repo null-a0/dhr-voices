@@ -1,7 +1,9 @@
 // In-app QR scanner: phone camera → finds our QR code → returns the place id.
 // Uses the browser's built-in BarcodeDetector when available (fast, Chrome Android),
 // otherwise the jsQR library (works in Safari/iPhone, Firefox, desktop).
-import jsQR from 'jsqr';
+// jsQR is loaded only when a phone has no built-in QR detector, so it never slows the first page.
+let jsQRmod = null;
+const loadJsQR = () => (jsQRmod ||= import('jsqr').then((m) => m.default));
 import { byId, PLACES } from './places.js';
 import { SITE_HOSTS } from './config.js';
 
@@ -50,6 +52,7 @@ async function decodeFrame(source, w, h) {
   canvas.width = Math.round(w * scale); canvas.height = Math.round(h * scale);
   ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
   const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const jsQR = await loadJsQR();
   return jsQR(img.data, img.width, img.height, { inversionAttempts: 'dontInvert' })?.data || null;
 }
 

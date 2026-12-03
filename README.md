@@ -3,9 +3,32 @@
 AI-powered audio stories from the people, places and history of the Darjeeling Himalayan Railway (DHR).
 Built for the **Himalayan AI Innovation Showcase · GDG Siliguri**.
 
-Visitors scan a QR code at any of the 13 DHR stations or 12 Darjeeling sites and **listen** to that place's story in
+Visitors scan a QR code at any of the 14 DHR stations or 11 Darjeeling sights and **listen** to that place's story in
 **English, Hindi, Nepali or Bengali**. Locals can **record their own voice**. Gemini writes out the recording and translates it,
 an admin approves it, and then everyone can hear it in their language.
+
+**Live app:** https://dhr-voices.web.app
+
+## Quick start
+
+You need [Node.js](https://nodejs.org) (the LTS version) and [Git](https://git-scm.com).
+
+```
+git clone https://github.com/null-a0/dhr-voices.git
+cd dhr-voices
+npm install
+npm run dev
+```
+
+Open **http://localhost:5173**. The app connects to the `dhr-voices` Firebase project set in `src/config.js`.
+To run it fully offline on your own machine instead, see [Part 1](#part-1-run-it-on-your-laptop-10-minutes-no-firebase-needed).
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Runs the app at http://localhost:5173 and reloads as you edit |
+| `npm run build` | Makes the production version in `dist/` |
+| `npm run preview` | Serves `dist/` at http://localhost:4173, to check the production version |
+| `npm run deploy` | Builds, then uploads the website and database rules to Firebase (needs `firebase login`) |
 
 ---
 
@@ -37,19 +60,25 @@ Visitors can also switch with the **Voice** menu on each place. Generated audio 
 
 ## Part 1: Run it on your laptop (10 minutes, no Firebase needed)
 
-The app has a **demo mode**. Until you connect Firebase, everything works on your computer only: fake login, stories saved
+The app has a **demo mode**. Without a Firebase project, everything works on your computer only: fake login, stories saved
 in the browser, and offline backups instead of AI. Use it to see the app straight away.
 
 1. **Install Node.js:** go to https://nodejs.org, download the **LTS** version for Windows, and install it with all the default options.
-2. **Install VS Code** (recommended): https://code.visualstudio.com
-3. **Unzip** `dhr-voices.zip`, for example to `C:\projects\dhr-voices`.
-4. In VS Code: **File → Open Folder** → choose `dhr-voices`. Then **Terminal → New Terminal**.
-5. Type:
+2. **Install Git:** https://git-scm.com/downloads (default options are fine).
+3. **Install VS Code** (recommended): https://code.visualstudio.com
+4. **Get the code.** In a terminal, in the folder where you keep projects:
+   ```
+   git clone https://github.com/null-a0/dhr-voices.git
+   ```
+   (No Git? On the GitHub page click **Code → Download ZIP** and unzip it.)
+5. In VS Code: **File → Open Folder** → choose `dhr-voices`. Then **Terminal → New Terminal**.
+6. **For demo mode**, open `src/config.js` and set `apiKey: 'PASTE_HERE'` in `firebaseConfig`. Skip this to use the live Firebase project.
+7. Type:
    ```
    npm install
    npm run dev
    ```
-6. Open **http://localhost:5173** in Chrome. You should see the yellow "Demo mode" bar.
+8. Open **http://localhost:5173** in Chrome. In demo mode you'll see the yellow "Demo mode" bar.
 
 > **Windows error "running scripts is disabled on this system"?** Run this once in the terminal, then try again:
 > `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` (type `Y` to confirm).
@@ -87,13 +116,13 @@ Put your Gmail in **two** places (they must match):
 ### Step 6: Turn on Gemini (Firebase AI Logic) + App Check
 1. Left menu: **AI Services → AI Logic** → **Get started**.
 2. Choose **Gemini Developer API** (free tier, no credit card) and follow the steps.
-3. The setup asks you to protect the API with **App Check** (it's required now). Do this:
-   1. Open https://www.google.com/recaptcha/admin/create
-   2. Label `dhr-voices`, type **Score based (v3)**. Domains: `YOUR-PROJECT-ID.web.app` and `YOUR-PROJECT-ID.firebaseapp.com`.
-      **Do not add `localhost`** (that would let anyone use your AI).
-   3. Submit. You get a **Site key** and a **Secret key**.
-   4. Put the **Site key** in `src/config.js` → `RECAPTCHA_SITE_KEY`.
-   5. In Firebase: **Security → App Check → Apps** → your web app → **reCAPTCHA** → paste the **Secret key** → Save.
+3. The setup asks you to protect the API with **App Check** (it's required now). The app uses **reCAPTCHA Enterprise**
+   (the older reCAPTCHA v3 keys no longer work with App Check). Do this:
+   1. In Firebase: **Security → App Check → Apps** → your web app → **reCAPTCHA Enterprise**.
+   2. Create a key (or follow the link to Google Cloud's reCAPTCHA page) of type **Website**. Domains: `YOUR-PROJECT-ID.web.app`
+      and `YOUR-PROJECT-ID.firebaseapp.com`. **Do not add `localhost`** (that would let anyone use your AI).
+   3. Copy the key's **ID (site key)** into the App Check form and save.
+   4. Put the same site key in `src/config.js` → `RECAPTCHA_SITE_KEY`.
 4. **To test the AI on localhost:** run `npm run dev`, open the site, press **F12 → Console**. You'll see
    `AppCheck debug token: "1234-…"`. Copy it, then in Firebase **App Check → Apps → ⋮ (three dots) → Manage debug tokens → Add**, and paste it.
 
@@ -131,6 +160,52 @@ Run `npm run deploy` again every time you change something.
    ⚙ → **Install voice data** → download **Hindi, Bengali** and **Nepali** (if listed). Without these the voice may sound wrong.
 8. Open the live link once on the demo phone **with internet**, browse a few places, and listen once.
    Then tap ⋮ → **Add to Home screen**. Now it works like an app, even offline.
+
+---
+
+## Part 4: Keep the code on GitHub
+
+The code lives at **https://github.com/null-a0/dhr-voices**. `node_modules`, `dist` and `.firebase` are left out
+by `.gitignore`: anyone can rebuild them with `npm install` and `npm run build`.
+
+### Save and upload your changes
+After you change something and check it with `npm run dev`:
+```
+git add .
+git commit -m "Say what you changed"
+git push
+```
+Then run `npm run deploy` if the live site should change too. GitHub and Firebase are separate: pushing doesn't update the site.
+
+### Setting it up on a new computer
+```
+git clone https://github.com/null-a0/dhr-voices.git
+cd dhr-voices
+npm install
+npm install -g firebase-tools
+firebase login
+```
+`firebase login` must use a Google account that has access to the Firebase project, or `npm run deploy` will fail.
+
+### Putting a copy of this project in a new GitHub repo
+With the [GitHub CLI](https://cli.github.com) (`gh auth login` once):
+```
+git init
+git add .
+git commit -m "First version"
+gh repo create YOUR-REPO-NAME --public --source . --push
+```
+Without it: create an **empty** repo on github.com (no README), then:
+```
+git remote add origin https://github.com/YOUR-USERNAME/YOUR-REPO-NAME.git
+git branch -M main
+git push -u origin main
+```
+
+> **What's public in this repo:** `src/config.js` holds the Firebase web config and the reCAPTCHA site key. These are
+> meant to be public (every visitor's browser downloads them), and the project is protected by `firestore.rules`
+> and App Check instead. The admin email appears in `src/config.js` and `firestore.rules`. Never commit a service
+> account file, a `.env` with private keys, or a reCAPTCHA **secret** key.
 
 ---
 
@@ -173,6 +248,10 @@ src/places-extra.js ← map positions, timelines, local traditions, sources for 
 src/journey.js   ← My journey: explored places, badges, saved stories (on the device)
 src/community.js ← community story cards and playback
 src/ui.js        ← shared helpers and icons
+src/route.js     ← drawings of the line: route map (laptop and phone), place strip, journey map, sight banners, timeline
+src/voice.js     ← natural AI voice: caching, background queue, matching a storyteller's voice
+src/cloudcache.js ← shared online cache of AI stories, answers and audio (Firestore)
+src/files.js     ← Cloud Storage for audio (off: USE_STORAGE = false keeps the app on the free Spark plan)
 src/player.js    ← audio player (real recordings + computer voice, Play all)
 src/recorder.js  ← microphone recording
 src/scanner.js   ← in-app QR scanner (camera or photo)

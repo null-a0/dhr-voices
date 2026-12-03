@@ -9,7 +9,8 @@ import { player, splitSentences } from './player.js';
 import { canRecord, startRecording, base64ToUrl } from './recorder.js';
 import { canScan, startScanner, scanImageFile, placeFromText, foreignHost } from './scanner.js';
 import { safeStories, renderStories, storyTrack, prepareStoryVoices, recordingUrl, recordingData } from './community.js';
-import { matchVoice, hash } from './voice.js';
+import { matchVoice } from './voice.js';
+import { routeSVG, sightBanner, timelineScale } from './route.js';
 
 const voiceLabel = (v) => v
   ? `Storyteller's voice: ${v.gender}, ${v.age}, ${v.pace} pace${v.tone ? `, ${v.tone}` : ''} → translations read by AI voice "${matchVoice(v).voice}".`
@@ -17,7 +18,8 @@ const voiceLabel = (v) => v
 import { placeView, placeLangChange } from './place.js';
 import { journey, earned, storyOfTheDay, removeSaved } from './journey.js';
 import { $, $$, esc, toast, I, sign, langName, ROLES, ago, resizePhoto } from './ui.js';
-import QRCode from 'qrcode';
+// QR code maker: only admins use it, so it loads on first use instead of with the app.
+const qrLib = () => import('qrcode').then((m) => m.default);
 
 const app = $('#app');
 
@@ -51,7 +53,7 @@ function shell() {
         <select id="lang">${Object.entries(LANGS).map(([k, v]) => `<option value="${k}">${v.native}</option>`).join('')}</select>
       </label>
       <button id="tsize" class="btn ghost small" aria-label="Change text size" title="Text size">A<small>A</small></button>
-      <span id="net" class="pill warn" hidden>Offline · backups on</span>
+      <span id="net" class="pill warn" hidden>Offline: saved copies on</span>
       <button id="auth" class="btn ghost small">Sign in</button>
     </div>
   </header>
@@ -146,62 +148,17 @@ async function route(opts = {}) {
 addEventListener('hashchange', () => route());
 
 // ── HOME ─────────────────────────────────────────────────────
-function profileSVG() {
-  const W = 1000, H = 330, x = (km) => 40 + (km / 87.5) * 850, y = (alt) => 290 - (alt / 2300) * 240;
-  const pts = STATIONS.map((s, i) => ({ ...s, X: x(s.km), Y: y(s.alt ?? (STATIONS[i - 1].alt + STATIONS[i + 1].alt) / 2) }));
-  const line = pts.map((p) => `${p.X.toFixed(1)},${p.Y.toFixed(1)}`).join(' ');
-  return `<svg class="profile" viewBox="0 0 ${W} ${H}" role="img" aria-label="Altitude profile of the toy train route from New Jalpaiguri at 146 metres to Ghum at 2,258 metres">
-    <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--sky1)"/><stop offset="1" stop-color="var(--sky2)"/></linearGradient></defs>
-    <rect width="${W}" height="${H}" fill="url(#sky)"/>
-    <path d="M560 170 L700 40 L742 78 L790 22 L860 96 L930 60 L1000 120 L1000 330 L560 330Z" fill="var(--far)"/>
-    <path d="M700 40 L742 78 L722 74 L708 58 Z M790 22 L828 62 L806 56 L792 40Z" fill="#fff" opacity=".9"/>
-    <path d="M0 300 L120 290 L260 240 L420 170 L560 120 L700 92 L820 70 L1000 90 L1000 330 L0 330Z" fill="var(--mid)"/>
-    <path d="M0 318 L200 305 L380 260 L560 210 L760 180 L1000 200 L1000 330 L0 330Z" fill="var(--near)"/>
-    <polyline points="${line}" fill="none" stroke="var(--track)" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
-    <polyline points="${line}" fill="none" stroke="var(--sign)" stroke-width="1.5" stroke-dasharray="2 6"/>
-    ${pts.map((p, i) => `<a href="#/p/${p.id}" class="stop"><title>${esc(p.name)}${p.alt ? ' · ' + p.alt + ' m' : ''}</title>
-      <circle cx="${p.X}" cy="${p.Y}" r="${p.id === 'ghum' ? 9 : 6.5}" fill="var(--sign)" stroke="var(--track)" stroke-width="3"/>
-      <text x="${p.X + 4}" y="${p.Y - 14}" transform="rotate(-38 ${p.X + 4} ${p.Y - 14})">${esc(p.name)}</text></a>`).join('')}
-    <g transform="translate(${(pts[10].X + pts[11].X) / 2 - 16} ${(pts[10].Y + pts[11].Y) / 2 - 24}) rotate(-12 16 12)"><g class="train"><rect x="0" y="6" width="30" height="13" rx="3" fill="var(--loco)"/><rect x="4" y="0" width="11" height="9" rx="2" fill="var(--loco)"/><rect x="22" y="1" width="4" height="7" fill="var(--loco)"/><circle cx="7" cy="21" r="3" fill="var(--track)"/><circle cx="22" cy="21" r="3" fill="var(--track)"/></g></g>
-    <text x="30" y="40" class="ann big">Climbing 2,100 m in 87 km</text><text x="30" y="62" class="ann">Ghum, 2,258 m: India's highest railway station. Tap any station.</text>
-    <text x="54" y="318" class="ann">New Jalpaiguri · 146 m</text>
-  </svg>`;
-}
-
-
-// ── Sight cards: a coloured banner with a small line drawing of each place ──
-const ART = {
-  mountain: '<path d="M1 21 8.5 8l4 6.5L16 10l7 11z"/><path d="M6.6 11.3 8.5 13l1.6-1.6"/><circle cx="18" cy="5" r="2"/>',
-  temple: '<path d="M3 21h18M5 21V11h14v10M2 11l10-7 10 7M10 21v-5h4v5M12 4V1"/>',
-  stupa: '<path d="M3 21h18M5 21v-3h14v3M7 18a5 5 0 0 1 10 0M12 7v6M10 7h4M12 7V2"/>',
-  climb: '<path d="M1 21 9 7l8 14M9 7V2l6 2-6 2M14 21l3-6 6 6"/>',
-  paw: '<circle cx="6" cy="10" r="2"/><circle cx="10" cy="5.5" r="2"/><circle cx="14" cy="5.5" r="2"/><circle cx="18" cy="10" r="2"/><path d="M7.5 18c0-3.5 2-6 4.5-6s4.5 2.5 4.5 6c0 2-2 3-4.5 3s-4.5-1-4.5-3z"/>',
-  tea: '<path d="M4 20C4 10 10 3 21 3c0 11-7 17-17 17zM4 20 14 10"/>',
-  lamp: '<path d="M12 6v15M8 21h8M8 3h8l-1.5 3h-5zM5 12h14"/>',
-  ropeway: '<path d="M1 4l22 5M8 5.6V10M5 10h6v6H5zM16 7.6V12M13 12h6v6h-6z"/>',
-  flower: '<circle cx="12" cy="8" r="2.5"/><path d="M12 3.5v2M12 10.5v2M7.5 8h2M14.5 8h2M12 12.5V21M12 17c-3 0-5-1.6-5-4 3 0 5 1.6 5 4zM12 19c2.5 0 4.5-1.4 4.5-3.5-2.5 0-4.5 1.4-4.5 3.5z"/>',
-  falls: '<path d="M3 4h18M8 4c0 6-1.5 10-1.5 15M12 4v15M16 4c0 6 1.5 10 1.5 15M2 21c2-1.5 4-1.5 5 0s3 1.5 5 0 4-1.5 5 0 3 1.5 5 0"/>',
-  pin: '<path d="M12 22s-7-6.6-7-12.5a7 7 0 0 1 14 0C19 15.4 12 22 12 22z"/><circle cx="12" cy="9.5" r="2.5"/>'
-};
-const SIGHT_STYLE = { // art + hue of the banner
-  'tiger-hill': ['mountain', 25], 'ghum-monastery': ['temple', 0], 'peace-pagoda': ['stupa', 45],
-  hmi: ['climb', 205], zoo: ['paw', 95], 'happy-valley': ['tea', 140], chowrasta: ['lamp', 265],
-  'observatory-hill': ['temple', 320], ropeway: ['ropeway', 190], 'botanical-garden': ['flower', 160], 'rock-garden': ['falls', 180]
-};
+const tick = (label = 'Explored') => `<span class="tick" title="${label}">${I.check}<span class="sr">${label}</span></span>`;
 function siteCard(p, visited, story) {
-  const [art, hue] = SIGHT_STYLE[p.id] || ['pin', (hash(p.id).charCodeAt(0) * 37) % 360];
   const first = String(story || '').split(/(?<=[.!?।])\s/)[0];
   const mins = Math.max(1, Math.round(String(story || '').split(/\s+/).length / 140));
-  return `<a class="site ${visited ? 'done' : ''}" href="#/p/${esc(p.id)}" style="--h:${hue}">
-    <div class="site-art" aria-hidden="true">
-      <svg viewBox="0 0 24 24">${ART[art]}</svg>
-      ${p.hi ? `<span class="site-hi">${esc(p.hi)}</span>` : ''}
-      ${visited ? '<span class="site-done">✓ Explored</span>' : ''}
-    </div>
+  return `<a class="site lift ${visited ? 'done' : ''}" href="#/p/${esc(p.id)}">
+    ${sightBanner(p)}
+    ${visited ? tick() : ''}
     <div class="site-body">
       <b>${esc(p.name)}</b>
       <span class="site-ex">${esc(first)}</span>
-      <span class="site-go">${I.play} Listen · ~${mins} min</span>
+      <span class="site-go">${I.play} Listen, about ${mins} min</span>
     </div>
   </a>`;
 }
@@ -209,15 +166,15 @@ function siteCard(p, visited, story) {
 async function homeView(parts, q, token) {
   const sod = storyOfTheDay();
   const j = journey(); const visitedN = Object.keys(j.visited).length;
+  let k = 0; const bg = () => (k++ % 2 ? '' : 'tint'); // sections alternate plain / tinted, whatever is shown
   app.innerHTML = `
   <section class="hero">
     <div class="hero-text">
-      <p class="kicker">Himalayan AI Innovation Showcase · GDG Siliguri</p>
       <h1>Voices of the Himalayan Railway</h1>
       <p class="lede">Scan a QR code at any station or sight and hear its story in a natural voice, in English, हिन्दी, नेपाली or বাংলা. Ask questions, choose how the story is told, and add your own voice.</p>
       <div class="row"><a class="btn big" href="#/scan">${I.scan} Scan a QR code</a><a class="btn big ghost light" href="#/p/ghum">${I.play} Start at Ghum</a></div>
     </div>
-    <div class="hero-fig scroll" aria-label="Route map: tap a station">${profileSVG()}</div>
+    <div class="hero-fig">${routeSVG({ mode: 'wide' })}${routeSVG({ mode: 'compact' })}</div>
   </section>
 
   <section class="band highlights">
@@ -233,57 +190,54 @@ async function homeView(parts, q, token) {
       <button id="nearbtn" class="btn small">Find places near me</button>
       <div id="nearlist" class="nearlist"></div>
     </div>
-    <a class="jcard panel" href="#/journey">
+    <a class="jcard panel lift" href="#/journey">
       <h3>My journey</h3>
       <div class="meter big"><i style="width:${Math.round(visitedN / PLACES.length * 100)}%"></i></div>
-      <p><b>${visitedN}</b> of ${PLACES.length} places explored · <b>${earned().filter((b) => b.got).length}</b> badges</p>
+      <p><b>${visitedN}</b> of ${PLACES.length} places explored, <b>${earned().filter((b) => b.got).length}</b> badges earned</p>
       ${j.recent.length ? `<p class="note">Recently: ${j.recent.slice(0, 3).map((id) => esc(byId(id)?.name)).join(', ')}</p>` : '<p class="note">Scan or tap a place to start collecting.</p>'}
     </a>
   </section>
 
-  <section class="band">
+  <section class="band ${bg()}">
     <h2>The heritage trail: every station on the line</h2>
     <p class="sub">Follow the toy train uphill. 87 km, 14 stops, from 146 m to 2,258 m. Ticks show where you've been.</p>
-    <div class="grid signs">${STATIONS.map((p) => `<a class="tile ${j.visited[p.id] ? 'done' : ''}" href="#/p/${p.id}">${sign(p)}<span class="km">${p.km} km${j.visited[p.id] ? ' · explored ✓' : ''}</span></a>`).join('')}</div>
+    <div class="grid signs">${STATIONS.map((p) => `<a class="tile ${j.visited[p.id] ? 'done' : ''}" href="#/p/${p.id}">${sign(p)}${j.visited[p.id] ? tick() : ''}<span class="km">${p.km} km</span></a>`).join('')}</div>
   </section>
 
-  <section class="band tint">
+  <section class="band ${bg()}">
     <h2>Darjeeling sights</h2>
     <p class="sub">Stories for the places travellers visit around town.</p>
     <div class="grid sites">${SITES.map((p) => siteCard(p, j.visited[p.id], p.story)).join('')}</div>
   </section>
 
-  ${COMMUNITY_PLACES.length ? `<section class="band">
+  ${COMMUNITY_PLACES.length ? `<section class="band ${bg()}">
     <h2>Places added by the community</h2>
     <p class="sub">Spots locals and visitors care about, added with their stories and reviewed by our team. Each has its own QR code.</p>
     <div class="grid sites">${COMMUNITY_PLACES.map((p) => siteCard(p, j.visited[p.id], p.translations?.[listenLang] || p.story)).join('')}</div>
     <p class="row"><a class="btn ghost" href="#/add">${I.mic} Add a story about a new place</a></p>
   </section>` : ''}
 
-  <section class="band">
+  <section class="band ${bg()}">
     <h2>Railway timeline</h2>
-    <ol class="timeline">${DHR_TIMELINE.map((t) => `<li><b>${esc(t.year)}</b><a href="#/p/${t.place}">${esc(t.text)}</a></li>`).join('')}</ol>
+    ${timelineScale(DHR_TIMELINE)}
     <p class="note">Every date comes from a cited source: see "Sources &amp; verified facts" on each place.</p>
   </section>
 
-  <section class="band tint">
+  <section class="band ${bg()}">
     <h2>Recent voices from the community</h2>
-    <div id="recent" class="stories"><p class="muted">Loading stories…</p></div>
+    <div id="recent" class="stories" aria-busy="true"><span class="sr">Loading stories…</span>${'<div class="story skel" aria-hidden="true"></div>'.repeat(3)}</div>
     <p class="row"><a class="btn ghost" href="#/stories">All community stories</a> <a class="btn" href="#/add">${I.mic} Add your story</a></p>
   </section>
 
-  <section class="band why">
-    <h2>Why it matters</h2>
-    <div class="grid four">
-      <div><b>Preserve heritage</b><p>Stories, voices and memories kept for future generations.</p></div>
-      <div><b>Better visitor experience</b><p>Interactive, meaningful tourism in the visitor's own language.</p></div>
-      <div><b>Support local communities</b><p>Local people, railway workers and the tea ecosystem tell their own stories.</p></div>
-      <div><b>Trustworthy AI</b><p>Stories grounded in verified facts, with sources, and traditions clearly labelled.</p></div>
+  <footer class="foot">
+    <div>
+      <b>Voices of the Himalayan Railway</b>
+      <p>Heritage stories are original texts based on cited public sources, and local traditions are labelled as such. Community stories are read by our team before they appear.</p>
+      <p>Built for the Himalayan AI Innovation Showcase, Google Developer Groups Siliguri.</p>
     </div>
-  </section>
-  <footer class="foot">Built for the Himalayan AI Innovation Showcase · Google Developer Groups Siliguri. Heritage stories are original texts based on cited public sources.</footer>`;
+    <nav aria-label="Footer"><a href="#/scan">Scan a QR code</a><a href="#/stories">Community stories</a><a href="#/add">Add your story</a><a href="#/journey">My journey</a></nav>
+  </footer>`;
 
-  const fig = $('.hero-fig'); if (fig && fig.scrollWidth > fig.clientWidth) fig.scrollLeft = fig.scrollWidth;
 
   $('#nearbtn').onclick = () => {
     const msg = $('#nearmsg');
@@ -301,6 +255,7 @@ async function homeView(parts, q, token) {
   const stories = (await safeStories()).slice(0, 3);
   if (token !== routeToken || !$('#recent')) return;
   renderStories($('#recent'), stories, listenLang, 'No approved stories yet. Be the first to add one!');
+  $('#recent').removeAttribute('aria-busy');
 }
 
 // ── STORIES (the "More" feed) ────────────────────────────────
@@ -334,15 +289,16 @@ async function journeyView() {
   const visited = PLACES.filter((p) => j.visited[p.id]);
   app.innerHTML = `
   <section class="band">
-    <h2>My journey</h2>
-    <p class="sub">Your memory vault: places you've explored, stories you saved and badges you earned. Saved on this device, with no login needed.</p>
-    <div class="meter big"><i style="width:${Math.round(visited.length / PLACES.length * 100)}%"></i></div>
-    <p><b>${visited.length}</b> of ${PLACES.length} places explored</p>
+    <div class="split"><div>
+      <h2>My journey</h2>
+      <p class="sub">Places you've explored, stories you saved and badges you earned. Kept on this device, no login needed.</p>
+    </div><p class="jcount"><b>${visited.length}</b> of ${PLACES.length} places explored</p></div>
+    <div class="hero-fig jmap">${routeSVG({ mode: 'wide', journey: true, visited: j.visited })}${routeSVG({ mode: 'compact', journey: true, visited: j.visited })}</div>
     <h3>Badges</h3>
     <div class="grid badges">${badges.map((b) => `<div class="badge ${b.got ? 'got' : ''}"><b>${esc(b.name)}</b><small>${esc(b.desc)}</small><span>${b.got ? 'Earned' : 'Locked'}</span></div>`).join('')}</div>
     <h3>Saved</h3>
     <div id="saved" class="stories">${j.saved.length ? j.saved.map((s) => `
-      <article class="story" data-sid="${esc(s.id)}"><header><div><b>${esc(s.title)}</b><small>${s.type === 'ai' ? `AI story · ${esc(langName(s.lang))}` : 'Place'}</small></div></header>
+      <article class="story" data-sid="${esc(s.id)}"><header><div><b>${esc(s.title)}</b><small>${s.type === 'ai' ? `AI story in ${esc(langName(s.lang))}` : 'Place'}</small></div></header>
       ${s.text ? `<p class="excerpt">${esc(s.text)}</p>` : ''}
       <div class="row">${s.type === 'ai' ? `<button class="btn small" data-play data-key="${esc(s.id)}">${I.play} Play</button>` : `<a class="btn small" href="#/p/${esc(s.placeId)}">${I.play} Open</a>`}<button class="btn small ghost" data-rm>Remove</button></div></article>`).join('') : '<p class="muted">Nothing saved yet. Use "Save" on any place or AI story.</p>'}</div>
     <h3>Explored</h3>
@@ -545,7 +501,7 @@ async function adminView(parts, q, token) {
   // Shown after approving a story with a new place: its QR code, ready to print.
   const placeQr = async (id, name) => {
     const url = qrUrl(id);
-    const svg = await QRCode.toString(url, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#111111', light: '#ffffff' } });
+    const svg = await (await qrLib()).toString(url, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#111111', light: '#ffffff' } });
     return `<div class="approved-place"><h3>${esc(name)} is now public</h3>
       <div class="row"><div class="code mini-qr">${svg}</div>
       <div><p>Visitors who scan this QR code open the place's page and hear its stories.</p>
@@ -646,7 +602,7 @@ async function adminView(parts, q, token) {
     const b = $('#vcheck'); b.disabled = true; b.setAttribute('data-loading', '');
     $('#vres').innerHTML = '<p class="note">Checking…</p>';
     const res = await checkVoices();
-    $('#vres').innerHTML = res.map((r) => `<div class="vrow ${r.ok ? 'ok' : 'bad'}"><b>${r.ok ? '✓' : '✗'} ${esc(r.model)}</b>
+    $('#vres').innerHTML = res.map((r) => `<div class="vrow ${r.ok ? 'ok' : 'bad'}"><b>${r.ok ? I.check : I.cross} ${esc(r.model)}</b>
       <span>${r.ok ? 'Working' : esc(TTS_REASON[r.kind] || TTS_REASON.other)}</span>
       ${r.ok ? '' : `<small>${esc(FIX[r.kind] || FIX.other)}</small><code>${esc(r.detail)}</code>`}</div>`).join('');
     b.disabled = false; b.removeAttribute('data-loading');
@@ -767,7 +723,7 @@ async function qrView(parts, q) {
   const draw = async () => {
     const cards = await Promise.all((only ? [only] : allPlaces()).map(async (p) => {
       const url = qrUrl(p.id);
-      const svg = await QRCode.toString(url, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#111111', light: '#ffffff' } });
+      const svg = await (await qrLib()).toString(url, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#111111', light: '#ffffff' } });
       return `<div class="qr" data-qr="${esc(p.id)}">${sign(p)}<div class="code">${svg}</div><p>${p.community ? 'Scan to hear local stories' : 'Scan to hear the story'}<br><small>English · हिन्दी · नेपाली · বাংলা</small></p>
         <div class="row qr-actions no-print"><button class="btn small" data-print aria-label="Print the QR code for ${esc(p.name)}">Print</button><button class="btn small ghost" data-png aria-label="Download the QR code for ${esc(p.name)} as an image">Download</button></div></div>`;
     }));
@@ -786,7 +742,7 @@ async function qrView(parts, q) {
     }
     if (e.target.closest('[data-png]')) {
       const a = document.createElement('a');
-      a.href = await QRCode.toDataURL(qrUrl(p.id), { width: 1200, margin: 2, errorCorrectionLevel: 'M' });
+      a.href = await (await qrLib()).toDataURL(qrUrl(p.id), { width: 1200, margin: 2, errorCorrectionLevel: 'M' });
       a.download = `qr-${p.id}.png`; a.click();
       toast(`Downloaded the QR code for ${p.name}.`);
     }

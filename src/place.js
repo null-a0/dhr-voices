@@ -12,6 +12,7 @@ import { player, splitSentences, hasVoice, ttsSupported } from './player.js';
 import { safeStories, renderStories } from './community.js';
 import { markVisited, markListened, toggleSaved, isSaved } from './journey.js';
 import { $, $$, esc, toast, I, sign, langName, mins, shareLink } from './ui.js';
+import { routeSVG, sightBanner } from './route.js';
 
 const SUGGESTIONS = ['Explain this simply', 'Tell me more', 'Why was this railway built?', 'What was life like for railway workers?', 'Tell me an interesting fact'];
 let S = null;          // state of the place page currently shown
@@ -261,6 +262,7 @@ export async function placeView({ app, id, q, lang, isCurrent }) {
   app.innerHTML = `
   ${q.has('qr') ? `<div class="scanned"><span>${q.has('auto') ? `Scanned: <b>${esc(p.name)}</b>. Playing its story now…` : `You scanned the QR code at <b>${esc(p.name)}</b>. Tap <b>Listen</b> to hear its story.`}</span> <a href="#/scan" class="again">Scan another</a></div>` : ''}
   <section class="band place-top">
+    <div class="place-pic">${idx >= 0 ? routeSVG({ mode: 'strip', here: p.id }) + routeSVG({ mode: 'strip', here: p.id, narrow: true }) : sightBanner(p, true)}</div>
     <div class="place-id">
       ${sign(p, true)}
       <div class="facts-mini">
@@ -301,7 +303,7 @@ export async function placeView({ app, id, q, lang, isCurrent }) {
         <button id="prepskip" class="link" hidden>Listen now with the phone voice</button>
       </div>
       <p id="pstatus" class="note" aria-live="polite"></p>
-      <p id="label" class="pill ai" hidden>AI narration · imagined voice based on verified history</p>
+      <p id="label" class="pill ai" hidden>AI narration: an imagined voice based on verified history</p>
       <div id="transcript" class="transcript" aria-live="off"></div>
       <div class="row after">
         <button id="like" class="btn small ghost like" aria-pressed="false" aria-label="Like this story" hidden>${I.heart} <span>0</span></button>
@@ -343,9 +345,9 @@ export async function placeView({ app, id, q, lang, isCurrent }) {
   <section class="band explore">
     <h2>Explore next</h2>
     <div class="grid nexts">
-      ${next ? `<a class="nextcard" href="#/p/${next.id}"><small>Next on the line · ${(next.km - p.km).toFixed(1)} km${next.alt && p.alt ? ` · ${next.alt > p.alt ? '+' : ''}${next.alt - p.alt} m` : ''}</small><b>${esc(next.name)} →</b></a>` : ''}
-      ${prev ? `<a class="nextcard" href="#/p/${prev.id}"><small>Previous stop</small><b>← ${esc(prev.name)}</b></a>` : ''}
-      ${nearby.map((o) => `<a class="nextcard soft" href="#/p/${o.x.id}"><small>Nearby · about ${o.d < 1 ? '<1' : o.d.toFixed(1)} km</small><b>${esc(o.x.name)}</b></a>`).join('')}
+      ${next ? `<a class="nextcard lift" href="#/p/${next.id}"><small>Next on the line, ${(next.km - p.km).toFixed(1)} km${next.alt && p.alt ? ` and ${next.alt > p.alt ? '+' : ''}${next.alt - p.alt} m` : ''}</small><b>${esc(next.name)} →</b></a>` : ''}
+      ${prev ? `<a class="nextcard lift" href="#/p/${prev.id}"><small>Previous stop</small><b>← ${esc(prev.name)}</b></a>` : ''}
+      ${nearby.map((o) => `<a class="nextcard soft lift" href="#/p/${o.x.id}"><small>Nearby, ${o.d < 1 ? 'under 1' : 'about ' + o.d.toFixed(1)} km</small><b>${esc(o.x.name)}</b></a>`).join('')}
     </div>
   </section>
 
@@ -520,7 +522,7 @@ async function refreshLike() {
 function renderTranscript() {
   const sents = splitSentences(S.current.text);
   $('#transcript').innerHTML = `<p lang="${S.current.lang}">${sents.map((s, i) => `<span class="s" data-i="${i}" tabindex="0">${esc(s)}</span>`).join(' ')}</p>`;
-  $('#dur').textContent = '· ' + mins(S.current.text);
+  $('#dur').textContent = mins(S.current.text);
   refreshLike(); prefetchAnswers();
 }
 

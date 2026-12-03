@@ -2,3 +2,8 @@ node_modules
 dist
 .firebase
 *.log
+# private keys and local settings: never upload these
+.env
+.env.*
+*-service-account*.json
+.claude/settings.local.json

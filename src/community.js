@@ -4,7 +4,7 @@ import { getUser } from './firebase.js';
 import { listStories, getAudio, getPhoto, toggleLike, myLikes } from './store.js';
 import { player, splitSentences } from './player.js';
 import { base64ToUrl } from './recorder.js';
-import { esc, toast, I, ROLES, ago, langName, $$ } from './ui.js';
+import { esc, toast, I, ROLES, ago, langName, $$, initials } from './ui.js';
 import { LANGS, NATURAL_VOICE } from './config.js';
 import { naturalVoiceFor, queueVoices, matchVoice, storyAudioKey } from './voice.js';
 import { fileUrl } from './files.js';
@@ -108,13 +108,13 @@ export function storyCard(s, lang, liked) {
   return `
   <article class="story" data-id="${esc(s.id)}">
     <header>
-      <div><b>${esc(s.name)}</b><small>${esc(ROLES[s.role] || s.role)} · <a href="#/p/${esc(s.placeId)}">${esc(p?.name || s.placeId)}</a> · ${ago(s.createdAt)}</small></div>
+      <div class="who"><span class="avatar ${s.role === 'tea' ? 'tea' : s.role === 'worker' ? 'worker' : ''}" aria-hidden="true">${esc(initials(s.name))}</span><div><b>${esc(s.name)}</b><small>${esc(ROLES[s.role] || s.role)} at <a href="#/p/${esc(s.placeId)}">${esc(p?.name || s.placeId)}</a>, ${ago(s.createdAt)}</small></div></div>
       ${s.hasAudio ? '<span class="pill real">Real voice</span>' : '<span class="pill">Written</span>'}
     </header>
     ${s.hasPhoto ? `<img class="sphoto" data-photo="${esc(s.id)}" alt="Photo shared by ${esc(s.name)}" hidden>` : ''}
     <p class="excerpt">${esc(showText)}</p>
     <div class="row">
-      ${s.hasAudio ? `<button class="btn small" data-act="real" data-key="${esc(s.id)}:real">${I.play} Original voice · ${esc(langName(s.lang))}</button>` : ''}
+      ${s.hasAudio ? `<button class="btn small" data-act="real" data-key="${esc(s.id)}:real">${I.play} Original voice (${esc(langName(s.lang))})</button>` : ''}
       ${!(s.hasAudio && s.lang === lang) ? `<button class="btn small alt" data-act="tts" data-key="${esc(s.id)}:${lang}">${I.play} Listen in ${esc(langName(lang))}</button>` : ''}
       ${NATURAL_VOICE ? `<button class="link" data-act="phone" data-key="${esc(s.id)}:${lang}:phone" title="Read by your phone's own voice: works offline">Phone voice</button>` : ''}
       <button class="btn small ghost like ${liked ? 'on' : ''}" data-act="like" aria-pressed="${liked}" aria-label="Like">${I.heart} <span>${s.likes || 0}</span></button>
