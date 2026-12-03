@@ -16,15 +16,21 @@ interface BarcodeDetectorClass {
 const SCAN_INTERVAL_MS = 120; // about 8 checks a second
 const JSQR_MAX_SIDE = 640;
 
-export const canScan = () => typeof navigator !== "undefined" && !!navigator.mediaDevices?.getUserMedia;
+export const canScan = () =>
+  typeof navigator !== "undefined" && !!navigator.mediaDevices?.getUserMedia;
 
 let detector: BarcodeDetectorLike | null | undefined;
 async function nativeDetector(): Promise<BarcodeDetectorLike | null> {
   if (detector !== undefined) return detector;
   detector = null;
-  const Detector = (window as unknown as { BarcodeDetector?: BarcodeDetectorClass }).BarcodeDetector;
+  const Detector = (
+    window as unknown as { BarcodeDetector?: BarcodeDetectorClass }
+  ).BarcodeDetector;
   try {
-    if (Detector && (await Detector.getSupportedFormats()).includes("qr_code")) {
+    if (
+      Detector &&
+      (await Detector.getSupportedFormats()).includes("qr_code")
+    ) {
       detector = new Detector({ formats: ["qr_code"] });
     }
   } catch {
@@ -36,7 +42,11 @@ async function nativeDetector(): Promise<BarcodeDetectorLike | null> {
 let canvas: HTMLCanvasElement | null = null;
 const loadJsQr = () => import("jsqr").then((module) => module.default);
 
-async function decode(source: CanvasImageSource, width: number, height: number): Promise<string | null> {
+async function decode(
+  source: CanvasImageSource,
+  width: number,
+  height: number
+): Promise<string | null> {
   const native = await nativeDetector();
   if (native) {
     try {
@@ -56,19 +66,37 @@ async function decode(source: CanvasImageSource, width: number, height: number):
   context.drawImage(source, 0, 0, canvas.width, canvas.height);
   const image = context.getImageData(0, 0, canvas.width, canvas.height);
   const jsQR = await loadJsQr();
-  return jsQR(image.data, image.width, image.height, { inversionAttempts: "dontInvert" })?.data ?? null;
+  return (
+    jsQR(image.data, image.width, image.height, {
+      inversionAttempts: "dontInvert",
+    })?.data ?? null
+  );
 }
 
 /** Starts the back camera in `video` and calls `onCode` for every QR code seen. */
-export async function startScanner(video: HTMLVideoElement, onCode: (text: string) => void): Promise<{ stop: () => void }> {
+export async function startScanner(
+  video: HTMLVideoElement,
+  onCode: (text: string) => void
+): Promise<{ stop: () => void }> {
   const stream = await navigator.mediaDevices.getUserMedia({
-    video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
+    video: {
+      facingMode: { ideal: "environment" },
+      width: { ideal: 1280 },
+      height: { ideal: 720 },
+    },
     audio: false,
   });
   video.srcObject = stream;
   video.muted = true;
   video.playsInline = true;
-  await video.play();
+  try {
+    await video.play();
+  } catch (error) {
+    // e.g. the visitor left the page while it started: release the camera, don't leave it on.
+    stream.getTracks().forEach((track) => track.stop());
+    video.srcObject = null;
+    throw error;
+  }
 
   let stopped = false;
   let busy = false;

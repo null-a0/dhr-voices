@@ -1,7 +1,13 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { ScanLine } from "lucide-react";
 import { Section } from "@/components/shared/section";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -14,10 +20,12 @@ import { canScan, scanImageFile, startScanner } from "@/services/qr/scanner";
 
 const FOUND_VIBRATION_MS = 80;
 
-type ScanMessage = { kind: "note"; text: string } | { kind: "foreign"; host: string } | null;
+type ScanMessage =
+  { kind: "note"; text: string } | { kind: "foreign"; host: string } | null;
 
 const noSubscribe = () => () => {};
-const NO_CAMERA = 'This browser cannot use the camera. Use "Use a photo instead", or scan with your phone camera app.';
+const NO_CAMERA =
+  'This browser cannot use the camera. Use "Use a photo instead", or scan with your phone camera app.';
 
 function cameraError(error: unknown) {
   const text = `${(error as { name?: string })?.name ?? ""} ${errorMessage(error)}`;
@@ -36,9 +44,18 @@ export function ScanView() {
   const video = useRef<HTMLVideoElement>(null);
   const scanner = useRef<{ stop: () => void } | null>(null);
   const onPage = useRef(false);
+  /** Counts camera starts, so a slow, older start can't replace (and leak past) a newer one. */
+  const attempts = useRef(0);
   const [live, setLive] = useState(false);
-  const [message, setMessage] = useState<ScanMessage>({ kind: "note", text: "Starting camera…" });
-  const cameraAvailable = useSyncExternalStore(noSubscribe, canScan, () => true);
+  const [message, setMessage] = useState<ScanMessage>({
+    kind: "note",
+    text: "Starting camera…",
+  });
+  const cameraAvailable = useSyncExternalStore(
+    noSubscribe,
+    canScan,
+    () => true
+  );
 
   const stop = useCallback(() => {
     scanner.current?.stop();
@@ -56,7 +73,10 @@ export function ScanView() {
       }
       const id = placeIdFromQr(text);
       if (!id) {
-        setMessage({ kind: "note", text: "That QR code is not one of ours. Look for the yellow station sign QR codes." });
+        setMessage({
+          kind: "note",
+          text: "That QR code is not one of ours. Look for the yellow station sign QR codes.",
+        });
         return false;
       }
       stop();
@@ -65,15 +85,20 @@ export function ScanView() {
       router.push(withQuery(placeHref(id), "qr&auto"));
       return true;
     },
-    [router, stop],
+    [router, stop]
   );
 
   /** Opens the camera; the "Starting camera…" message is shown by the caller. */
   const start = useCallback(() => {
     if (!video.current || !canScan()) return;
+    const attempt = ++attempts.current;
     startScanner(video.current, found)
       .then((started) => {
-        if (!onPage.current) return started.stop(); // the visitor left while the camera started
+        // Keep only the newest camera, and only while the visitor is still here: any other is
+        // switched off at once, or it would keep running (camera light on) after leaving.
+        if (!onPage.current || attempt !== attempts.current)
+          return started.stop();
+        scanner.current?.stop();
         scanner.current = started;
         setLive(true);
         setMessage({ kind: "note", text: "Looking for a QR code…" });
@@ -98,7 +123,11 @@ export function ScanView() {
     try {
       const text = await scanImageFile(file);
       if (text) found(text);
-      else setMessage({ kind: "note", text: "No QR code found in that photo. Try again closer and in good light." });
+      else
+        setMessage({
+          kind: "note",
+          text: "No QR code found in that photo. Try again closer and in good light.",
+        });
     } catch {
       setMessage({ kind: "note", text: "Could not read that photo." });
     }
@@ -107,15 +136,31 @@ export function ScanView() {
   return (
     <Section narrow>
       <h2 className="mb-1.5 flex items-center gap-2">
-        <ScanLine className="size-[22px] text-sign" aria-hidden /> Scan a QR code
+        <ScanLine className="text-sign size-[22px]" aria-hidden /> Scan a QR
+        code
       </h2>
-      <p className="mb-[18px] text-muted-foreground">
-        Point your camera at the QR code at any station or sight. The story starts playing automatically.
+      <p className="text-muted-foreground mb-[18px]">
+        Point your camera at the QR code at any station or sight. The story
+        starts playing automatically.
       </p>
 
       <div className="relative grid aspect-3/4 max-h-[70vh] w-full place-items-center overflow-hidden rounded-lg bg-[#0d2a4d]">
-        <video ref={video} playsInline muted className={cn("absolute inset-0 size-full object-cover opacity-0 transition-opacity duration-300", live && "opacity-100")} />
-        <div className={cn("frame pointer-events-none absolute z-1 aspect-square w-[62%]", live && "live")} aria-hidden>
+        <video
+          ref={video}
+          playsInline
+          muted
+          className={cn(
+            "absolute inset-0 size-full object-cover opacity-0 transition-opacity duration-300",
+            live && "opacity-100"
+          )}
+        />
+        <div
+          className={cn(
+            "frame pointer-events-none absolute z-1 aspect-square w-[62%]",
+            live && "live"
+          )}
+          aria-hidden
+        >
           <i />
           <i />
           <i />
@@ -137,14 +182,17 @@ export function ScanView() {
         )}
       </div>
 
-      <p className="my-2 text-sm text-muted-foreground" aria-live="polite">
+      <p className="text-muted-foreground my-2 text-sm" aria-live="polite">
         {!cameraAvailable && message?.kind !== "foreign" ? (
           NO_CAMERA
         ) : message?.kind === "foreign" ? (
           <>
-            <b className="mb-1 block text-destructive">⚠ Careful: this QR code is not from Voices of the Himalayan Railway.</b>
-            It points to <b>{message.host}</b>, so we did not open it. It may be a fake sticker: please tell the station
-            staff or our team.
+            <b className="text-destructive mb-1 block">
+              ⚠ Careful: this QR code is not from Voices of the Himalayan
+              Railway.
+            </b>
+            It points to <b>{message.host}</b>, so we did not open it. It may be
+            a fake sticker: please tell the station staff or our team.
           </>
         ) : (
           message?.text
@@ -152,9 +200,20 @@ export function ScanView() {
       </p>
 
       <div className="mt-3 flex flex-wrap items-center gap-2.5">
-        <label className={cn(buttonVariants({ variant: "outline" }), "cursor-pointer")}>
+        <label
+          className={cn(
+            buttonVariants({ variant: "outline" }),
+            "cursor-pointer"
+          )}
+        >
           Use a photo instead
-          <input type="file" accept="image/*" capture="environment" hidden onChange={(event) => void readPhoto(event.target.files?.[0])} />
+          <input
+            type="file"
+            accept="image/*"
+            capture="environment"
+            hidden
+            onChange={(event) => void readPhoto(event.target.files?.[0])}
+          />
         </label>
         <Link href="/" className={buttonVariants({ variant: "outline" })}>
           See all places
